@@ -14,14 +14,27 @@ from pathlib import Path
 from launcher.errors import LauncherError
 
 
+def _expand_cache_path(value: str, home: Path) -> Path:
+    path = Path(value)
+    if path.parts[:1] == ("~",):
+        value = os.fspath(home.joinpath(*path.parts[1:]))
+    else:
+        value = os.path.expanduser(value)
+    return Path(os.path.expandvars(value))
+
+
+def xdg_cache_home(env: Mapping[str, str], home: Path) -> Path:
+    value = env.get("XDG_CACHE_HOME")
+    return _expand_cache_path(value, home) if value else home / ".cache"
+
+
 def hf_cache_dir(env: Mapping[str, str], home: Path) -> Path:
     """The directory Hugging Face tools and llama.cpp's -hf share."""
     if env.get("HF_HUB_CACHE"):
-        return Path(env["HF_HUB_CACHE"])
+        return _expand_cache_path(env["HF_HUB_CACHE"], home)
     if env.get("HF_HOME"):
-        return Path(env["HF_HOME"]) / "hub"
-    base = Path(env["XDG_CACHE_HOME"]) if env.get("XDG_CACHE_HOME") else home / ".cache"
-    return base / "huggingface" / "hub"
+        return _expand_cache_path(env["HF_HOME"], home) / "hub"
+    return xdg_cache_home(env, home) / "huggingface" / "hub"
 
 
 def offline_requested(flag: bool, env: Mapping[str, str]) -> bool:

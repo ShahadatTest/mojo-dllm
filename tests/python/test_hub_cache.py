@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pytest
+
 from launcher.hub import Hub, hf_cache_dir
 
 HOME = Path("/home/u")
@@ -13,6 +15,18 @@ def test_cache_dir_precedence() -> None:
     assert hf_cache_dir({"HF_HOME": "/b"}, HOME) == Path("/b/hub")
     assert hf_cache_dir({"XDG_CACHE_HOME": "/x"}, HOME) == Path("/x/huggingface/hub")
     assert hf_cache_dir({}, HOME) == HOME / ".cache/huggingface/hub"
+
+
+@pytest.mark.parametrize(
+    ("variable", "suffix"),
+    [("HF_HUB_CACHE", ""), ("HF_HOME", "hub"), ("XDG_CACHE_HOME", "huggingface/hub")],
+)
+def test_cache_dir_expands_tilde_and_variables(
+    monkeypatch: pytest.MonkeyPatch, variable: str, suffix: str
+) -> None:
+    monkeypatch.setenv("MOJO_TEST_CACHE_ROOT", str(HOME))
+    for expression in ("~/models", "${MOJO_TEST_CACHE_ROOT}/models"):
+        assert hf_cache_dir({variable: expression}, HOME) == HOME / "models" / suffix
 
 
 def _snapshot(cache: Path, repo: str, rev: str, name: str, mtime: float, content: bytes = b"12345") -> Path:

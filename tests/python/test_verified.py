@@ -24,6 +24,12 @@ def test_state_path_follows_xdg_cache_home() -> None:
     assert default_state_path({}, HOME) == HOME / ".cache/mojo-dllm/verified.json"
 
 
+def test_state_path_expands_xdg_cache_home(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MOJO_TEST_CACHE_ROOT", str(HOME))
+    for expression in ("~/.cache", "${MOJO_TEST_CACHE_ROOT}/.cache"):
+        assert default_state_path({"XDG_CACHE_HOME": expression}, HOME) == HOME / ".cache/mojo-dllm/verified.json"
+
+
 def test_a_file_with_no_record_is_unverified(tmp_path: Path) -> None:
     assert not VerifiedStore(tmp_path / "state" / "verified.json").is_verified(_blob(tmp_path))
 
