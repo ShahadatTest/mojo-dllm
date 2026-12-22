@@ -9,7 +9,7 @@ from launcher import runcmd
 from launcher.errors import LauncherError, UsageError
 from launcher.gpu import Gpu
 from launcher.models import ModelResult
-from launcher.runcmd import BOOLEAN_FLAGS, RunArgs, parse_run_args, run_argv
+from launcher.runcmd import BOOLEAN_FLAGS, VALUE_FLAGS, RunArgs, parse_run_args, run_argv
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -43,9 +43,18 @@ def test_a_flag_value_is_never_the_prompt() -> None:
     assert './mojo-dllm run "Explain speculative decoding in two sentences."' in str(e.value)
 
 
-def test_unknown_flags_take_a_value() -> None:
-    a = parse_run_args(["--future-flag", "v", "hi"])
-    assert a.prompt == "hi" and a.passthrough == ["--future-flag", "v"]
+def test_unknown_flag_does_not_consume_the_prompt() -> None:
+    with pytest.raises(UsageError, match=r"unknown flag --verbos.*--verbose"):
+        parse_run_args(["--verbos", "hi"])
+
+
+def test_unknown_flag_is_rejected_before_building(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected_build(*args: object, **kwargs: object) -> None:
+        pytest.fail("attempted to build before rejecting the flag")
+
+    monkeypatch.setattr(runcmd, "ensure_built", unexpected_build)
+    with pytest.raises(UsageError, match=r"unknown flag --stpes.*--steps"):
+        runcmd.cmd_run(["hi", "--stpes", "4"])
 
 
 def test_a_second_bare_word_asks_for_quotes() -> None:
@@ -91,6 +100,14 @@ def test_boolean_flags_match_the_binary() -> None:
     body = src.split("def boolean_flags()", 1)[1].split("return [", 1)[1].split("]", 1)[0]
     in_binary = {w.strip('"') for w in body.replace(",", " ").split() if w.startswith('"')}
     assert {f.removeprefix("--") for f in BOOLEAN_FLAGS} == in_binary
+
+
+def test_run_value_flags_match_the_binary() -> None:
+    src = (ROOT / "src/main.mojo").read_text()
+    run_spec = src.split("def command_spec(", 1)[1].split('if command == "run":', 1)[1]
+    values = run_spec.split("return CommandSpec(", 1)[1].split("[", 1)[1].split("]", 1)[0]
+    in_binary = {value.strip().strip('"') for value in values.split(",") if value.strip()}
+    assert {flag.removeprefix("--") for flag in VALUE_FLAGS} == in_binary
 
 
 def test_double_dash_ends_the_options_so_a_prompt_may_start_with_a_dash() -> None:

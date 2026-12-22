@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import os
 import shutil
 import subprocess
@@ -22,6 +23,13 @@ BOOLEAN_FLAGS = (
     "--verbose", "--full-logits", "--no-chat", "--dump-step-stats",
     "--json", "--visual", "--no-early-stop", "--no-suppress-mask", "--dual-cache",
 )
+VALUE_FLAGS = (
+    "--model", "--prompt", "--prompt-file", "--max-tokens", "--steps",
+    "--block-length", "--temperature", "--remasking", "--threshold", "--eps",
+    "--seed", "--threads", "--device", "--visual-interval", "--eb-steps",
+    "--eb-t-min", "--eb-t-max", "--eb-bound", "--eb-stability", "--eb-confidence",
+)
+_RUN_FLAGS = (*BOOLEAN_FLAGS, *VALUE_FLAGS, "--offline", "-m")
 EXAMPLE = './mojo-dllm run "Explain speculative decoding in two sentences."'
 
 
@@ -55,10 +63,14 @@ def parse_run_args(argv: list[str]) -> RunArgs:
         elif arg == "--prompt":
             raise UsageError(f"pass the prompt as the first word, without --prompt. Example: {EXAMPLE}")
         elif arg.startswith("-"):
-            if "=" in arg:
+            flag, equals, value = arg.partition("=")
+            if flag not in _RUN_FLAGS:
+                close = difflib.get_close_matches(flag, _RUN_FLAGS, n=1)
+                hint = f" (did you mean {close[0]}?)" if close else ""
+                raise UsageError(f"unknown flag {flag} for run{hint}")
+            if equals:
                 # The binary's parser has no --flag=value form either: say what to write instead.
-                flag, _, value = arg.partition("=")
-                fix = f"{flag} {value}" if flag not in BOOLEAN_FLAGS else flag
+                fix = f"{flag} {value}" if flag not in (*BOOLEAN_FLAGS, "--offline") else flag
                 raise UsageError(f"{arg} is not supported: write {fix} (the flag and its value are separate arguments)")
             if arg in BOOLEAN_FLAGS:
                 passthrough.append(arg)
