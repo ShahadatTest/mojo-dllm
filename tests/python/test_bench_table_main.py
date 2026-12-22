@@ -8,6 +8,7 @@ stubs here and the documents live in a throwaway tree; the real evidence is cove
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -57,6 +58,14 @@ def current(site: Path, rel: str) -> str:
 
 def run(argv: list[str]) -> int:
     return bt.main(argv)
+
+
+def test_check_reads_utf8_under_ascii_locale() -> None:
+    env = {**os.environ, "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0", "LC_ALL": "C"}
+    result = subprocess.run(
+        [sys.executable, SCRIPT, "--check"], cwd=ROOT, env=env, capture_output=True, timeout=30
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
 # write and check still work ---------------------------------------------------------------------------------

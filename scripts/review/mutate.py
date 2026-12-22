@@ -21,8 +21,8 @@ for m in spec["mutants"]:
     f = wt / m["file"]; pristine = f.read_bytes(); h = hashlib.sha256(pristine).hexdigest(); s = pristine.decode()
     if s.count(m["old"]) != 1:
         print(f"MUTANT {m['name']}: pattern count {s.count(m['old'])}, NOT APPLIED", flush=True); continue
-    f.write_text(s.replace(m["old"], m["new"]))
-    assert m["new"] in f.read_text() and f.read_bytes() != pristine, "mutation did not land"
+    f.write_text(s.replace(m["old"], m["new"]), encoding="utf-8")
+    assert m["new"] in f.read_text(encoding="utf-8") and f.read_bytes() != pristine, "mutation did not land"
     try:
         rc, out = go(m["run"])
     finally:
