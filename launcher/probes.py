@@ -18,7 +18,7 @@ from launcher.build import read_mojo_pin
 from launcher.errors import LauncherError
 from launcher.gpu import QUERY
 from launcher.hub import Hub
-from launcher.models import DEFAULT_MODEL, parse_model_ref, plan_model
+from launcher.models import DEFAULT_MODEL, ModelFileNotFound, parse_model_ref, plan_model
 from launcher.verified import default_store
 
 
@@ -84,6 +84,8 @@ def cached_default_model(hub: Hub) -> tuple[Path | None, str | None]:
     """The cached default model, and why the cache could not be read (None when it could)."""
     try:
         return plan_model(parse_model_ref(DEFAULT_MODEL), hub).cached, None
+    except ModelFileNotFound:
+        return None, None
     except LauncherError as e:
         return None, str(e).splitlines()[0]
     except OSError as e:

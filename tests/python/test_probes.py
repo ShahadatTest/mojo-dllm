@@ -7,6 +7,7 @@ import pytest
 
 from launcher import build, probes
 from launcher.errors import LauncherError
+from launcher.hub import Hub
 from launcher.probes import read_mojo_pin, read_project_version
 from launcher.verified import VerifiedStore
 
@@ -107,6 +108,17 @@ def test_the_default_model_lookup_names_a_launcher_error_and_an_os_error() -> No
         None, "the repo has no .gguf file")
     assert probes.cached_default_model(Failing(PermissionError(13, "Permission denied"))) == (
         None, "Permission denied")
+
+
+@pytest.mark.parametrize("filename", [None, "model.Q2_K.gguf"])
+def test_readable_cache_without_default_model_is_a_cache_miss(tmp_path: Path, filename: str | None) -> None:
+    if filename is not None:
+        ref = probes.parse_model_ref(probes.DEFAULT_MODEL)
+        snapshot = tmp_path / f"models--{ref.repo.replace('/', '--')}" / "snapshots" / "revision"
+        snapshot.mkdir(parents=True)
+        (snapshot / filename).touch()
+
+    assert probes.cached_default_model(Hub(cache_dir=tmp_path, offline=True)) == (None, None)
 
 
 def _fake_machine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, libc: str = "glibc",
